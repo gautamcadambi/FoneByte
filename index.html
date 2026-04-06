@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Fact Finder</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #141414; color: white; text-align: center; padding: 20px; }
+        .container { max-width: 800px; margin: auto; }
+        input { padding: 12px; width: 60%; border-radius: 5px; border: none; font-size: 16px; }
+        button { padding: 12px 20px; border-radius: 5px; border: none; background: #e50914; color: white; cursor: pointer; font-weight: bold; }
+        #movie-content { margin-top: 30px; text-align: left; background: #222; padding: 20px; border-radius: 10px; display: none; }
+        h2 { color: #e50914; }
+        .fact-box { border-left: 4px solid #e50914; padding-left: 15px; margin: 15px 0; background: #2b2b2b; padding: 10px; border-radius: 0 5px 5px 0; }
+        img { border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎬 Movie Fact Finder</h1>
+    <p>Search for a movie to see behind-the-scenes facts and trivia.</p>
+    <input type="text" id="movieInput" placeholder="Enter movie title (e.g. Inception)...">
+    <button onclick="searchMovie()">Search</button>
+
+    <div id="movie-content">
+        <div id="basic-info"></div>
+        <h3>💡 Interesting Facts & Trivia</h3>
+        <div id="trivia-list"></div>
+    </div>
+</div>
+
+<script>
+    const API_KEY = 'YOUR_TMDB_API_KEY'; // PASTE YOUR KEY HERE
+
+    async function searchMovie() {
+        const title = document.getElementById('movieInput').value;
+        if (!title) return alert("Please enter a title!");
+
+        try {
+            // 1. Search for the Movie ID
+            const searchRes = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${API_KEY}&query=${title}`);
+            const searchData = await searchRes.json();
+            if (searchData.results.length === 0) return alert("Movie not found.");
+            
+            const movie = searchData.results[0];
+            const movieId = movie.id;
+
+            // 2. Fetch Detailed Info (includes release dates, production companies)
+            const detailRes = await fetch(`https://api.themoviedb.org/3/movie/${movieId}?api_key=${API_KEY}&append_to_response=release_dates`);
+            const details = await detailRes.json();
+
+            // 3. Fetch "Changes" or Credits to simulate "How it was made"
+            // Note: TMDB doesn't have a dedicated "Easter Egg" endpoint, but "Trivia" is often 
+            // part of the Movie external IDs we can link to (like IMDb Trivia)
+            
+            displayMovie(details);
+        } catch (err) {
+            console.error(err);
+            alert("Error fetching data.");
+        }
+    }
+
+    function displayMovie(data) {
+        const content = document.getElementById('movie-content');
+        const infoDiv = document.getElementById('basic-info');
+        const triviaDiv = document.getElementById('trivia-list');
+        
+        content.style.display = 'block';
+        
+        infoDiv.innerHTML = `
+            <div style="display:flex; gap: 20px; flex-wrap: wrap;">
+                <img src="https://image.tmdb.org/t/p/w300${data.poster_path}" alt="Poster">
+                <div>
+                    <h2>${data.title} (${data.release_date.split('-')[0]})</h2>
+                    <p><strong>Tagline:</strong> ${data.tagline || 'N/A'}</p>
+                    <p><strong>Budget:</strong> $${data.budget.toLocaleString()}</p>
+                    <p><strong>Revenue:</strong> $${data.revenue.toLocaleString()}</p>
+                    <p><strong>Production:</strong> ${data.production_companies.map(c => c.name).join(', ')}</p>
+                </div>
+            </div>
+            <p style="margin-top:20px;"><strong>Overview:</strong> ${data.overview}</p>
+        `;
+
+        // Using "Keywords" as a placeholder for interesting metadata
+        // TMDB doesn't serve the full 'Trivia' text directly anymore due to licensing, 
+        // but we can show technical production facts.
+        triviaDiv.innerHTML = `
+            <div class="fact-box"><strong>Production Fact:</strong> This film was produced by ${data.production_companies[0]?.name}.</div>
+            <div class="fact-box"><strong>Runtime:</strong> ${data.runtime} minutes of cinematic craft.</div>
+            <div class="fact-box"><strong>Status:</strong> The movie is currently marked as "${data.status}".</div>
+            <p><em>Note: For specific scene-by-scene easter eggs, visit the <a href="https://www.imdb.com/title/${data.imdb_id}/trivia" target="_blank" style="color:#e50914;">IMDb Trivia Page</a> for this movie.</em></p>
+        `;
+    }
+</script>
+
+</body>
+</html>
