@@ -5,59 +5,146 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Movie Fact Finder</title>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #141414; color: white; text-align: center; padding: 20px; }
-        .container { max-width: 800px; margin: auto; }
-        input { padding: 12px; width: 60%; border-radius: 5px; border: none; font-size: 16px; }
-        button { padding: 12px 20px; border-radius: 5px; border: none; background: #e50914; color: white; cursor: pointer; font-weight: bold; }
-        #movie-content { margin-top: 30px; text-align: left; background: #222; padding: 20px; border-radius: 10px; display: none; }
-        h2 { color: #e50914; }
-        .fact-box { border-left: 4px solid #e50914; padding-left: 15px; margin: 15px 0; background: #2b2b2b; padding: 10px; border-radius: 0 5px 5px 0; }
-        img { border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: #141414; 
+            color: white; 
+            text-align: center; 
+            padding: 20px; 
+            margin: 0;
+        }
+        .container { 
+            max-width: 900px; 
+            margin: 40px auto; 
+            padding: 20px;
+        }
+        h1 { color: #e50914; font-size: 3rem; margin-bottom: 10px; }
+        .search-box { margin-bottom: 30px; }
+        input { 
+            padding: 15px; 
+            width: 60%; 
+            border-radius: 5px; 
+            border: none; 
+            font-size: 18px; 
+            outline: none;
+        }
+        button { 
+            padding: 15px 25px; 
+            border-radius: 5px; 
+            border: none; 
+            background: #e50914; 
+            color: white; 
+            cursor: pointer; 
+            font-weight: bold; 
+            font-size: 18px;
+            transition: 0.3s;
+        }
+        button:hover { background: #ff0a16; }
+        
+        #movie-content { 
+            margin-top: 30px; 
+            text-align: left; 
+            background: #222; 
+            padding: 30px; 
+            border-radius: 15px; 
+            display: none; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        
+        .movie-header { display: flex; gap: 30px; flex-wrap: wrap; }
+        .poster { 
+            width: 250px; 
+            border-radius: 10px; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        }
+        .details h2 { margin-top: 0; color: #e50914; font-size: 2rem; }
+        
+        .fact-box { 
+            border-left: 5px solid #e50914; 
+            padding: 15px; 
+            margin: 15px 0; 
+            background: #2b2b2b; 
+            border-radius: 0 8px 8px 0; 
+        }
+        
+        .imdb-btn {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: #f5c518;
+            color: black;
+            text-decoration: none;
+            font-weight: bold;
+            border-radius: 5px;
+            transition: 0.3s;
+        }
+        .imdb-btn:hover { background: #ffda51; }
+        
+        #error-msg { color: #ff4d4d; margin-top: 10px; display: none; }
     </style>
 </head>
 <body>
 
 <div class="container">
     <h1>🎬 Movie Fact Finder</h1>
-    <p>Search for a movie to see behind-the-scenes facts and trivia.</p>
-    <input type="text" id="movieInput" placeholder="Enter movie title (e.g. Inception)...">
-    <button onclick="searchMovie()">Search</button>
+    <p>Discover behind-the-scenes data, budgets, and hidden secrets.</p>
+    
+    <div class="search-box">
+        <input type="text" id="movieInput" placeholder="Enter movie title (e.g. Inception)...">
+        <button onclick="searchMovie()">Search</button>
+        <p id="error-msg"></p>
+    </div>
 
     <div id="movie-content">
         <div id="basic-info"></div>
-        <h3>💡 Interesting Facts & Trivia</h3>
+        <hr style="border: 0; border-top: 1px solid #444; margin: 30px 0;">
+        <h3>💡 Interesting Facts & Easter Eggs</h3>
         <div id="trivia-list"></div>
     </div>
 </div>
 
 <script>
-    const API_KEY = '477190070d02e4f408490746efe5804a'; // PASTE YOUR KEY HERE
+    // Your verified TMDB API Key (v3)
+    const API_KEY = '477190070d02e4f408490746efe5804a'; 
 
     async function searchMovie() {
-        const title = document.getElementById('movieInput').value;
-        if (!title) return alert("Please enter a title!");
+        const titleInput = document.getElementById('movieInput').value;
+        const errorMsg = document.getElementById('error-msg');
+        const content = document.getElementById('movie-content');
+        
+        if (!titleInput) return alert("Please enter a title!");
+        
+        errorMsg.style.display = 'none';
 
         try {
-            // 1. Search for the Movie ID
-            const searchRes = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${API_KEY}&query=${title}`);
+            // Encode the title to handle spaces (The Old Mill -> The%20Old%20Mill)
+            const query = encodeURIComponent(titleInput.trim());
+            const searchUrl = `https://api.themoviedb.org/3/search/movie?api_key=${API_KEY}&query=${query}`;
+            
+            const searchRes = await fetch(searchUrl);
             const searchData = await searchRes.json();
-            if (searchData.results.length === 0) return alert("Movie not found.");
+
+            // Check if the API is returning an authorization error
+            if (searchData.status_code === 7 || searchData.status_code === 34) {
+                throw new Error("TMDB Account Not Active. Please check your email and verify your TMDB account!");
+            }
+
+            if (!searchData.results || searchData.results.length === 0) {
+                return alert("No movies found. Try a different title.");
+            }
             
             const movie = searchData.results[0];
-            const movieId = movie.id;
-
-            // 2. Fetch Detailed Info (includes release dates, production companies)
-            const detailRes = await fetch(`https://api.themoviedb.org/3/movie/${movieId}?api_key=${API_KEY}&append_to_response=release_dates`);
+            
+            // Get full details including the IMDb ID for Easter Eggs
+            const detailRes = await fetch(`https://api.themoviedb.org/3/movie/${movie.id}?api_key=${API_KEY}`);
             const details = await detailRes.json();
 
-            // 3. Fetch "Changes" or Credits to simulate "How it was made"
-            // Note: TMDB doesn't have a dedicated "Easter Egg" endpoint, but "Trivia" is often 
-            // part of the Movie external IDs we can link to (like IMDb Trivia)
-            
             displayMovie(details);
+
         } catch (err) {
             console.error(err);
-            alert("Error fetching data.");
+            errorMsg.innerText = "Error: " + err.message;
+            errorMsg.style.display = 'block';
         }
     }
 
@@ -68,29 +155,38 @@
         
         content.style.display = 'block';
         
+        const poster = data.poster_path 
+            ? `https://image.tmdb.org/t/p/w500${data.poster_path}` 
+            : 'https://via.placeholder.com/500x750?text=No+Poster+Available';
+
         infoDiv.innerHTML = `
-            <div style="display:flex; gap: 20px; flex-wrap: wrap;">
-                <img src="https://image.tmdb.org/t/p/w300${data.poster_path}" alt="Poster">
-                <div>
-                    <h2>${data.title} (${data.release_date.split('-')[0]})</h2>
+            <div class="movie-header">
+                <img src="${poster}" class="poster" alt="Poster">
+                <div class="details">
+                    <h2>${data.title} (${data.release_date ? data.release_date.split('-')[0] : 'N/A'})</h2>
                     <p><strong>Tagline:</strong> ${data.tagline || 'N/A'}</p>
-                    <p><strong>Budget:</strong> $${data.budget.toLocaleString()}</p>
-                    <p><strong>Revenue:</strong> $${data.revenue.toLocaleString()}</p>
-                    <p><strong>Production:</strong> ${data.production_companies.map(c => c.name).join(', ')}</p>
+                    <p><strong>Budget:</strong> ${data.budget > 0 ? '$' + data.budget.toLocaleString() : 'Not Disclosed'}</p>
+                    <p><strong>Revenue:</strong> ${data.revenue > 0 ? '$' + data.revenue.toLocaleString() : 'Not Disclosed'}</p>
+                    <p><strong>Production:</strong> ${data.production_companies.map(c => c.name).join(', ') || 'N/A'}</p>
                 </div>
             </div>
-            <p style="margin-top:20px;"><strong>Overview:</strong> ${data.overview}</p>
+            <div style="margin-top:20px;">
+                <p><strong>Overview:</strong> ${data.overview}</p>
+            </div>
         `;
 
-        // Using "Keywords" as a placeholder for interesting metadata
-        // TMDB doesn't serve the full 'Trivia' text directly anymore due to licensing, 
-        // but we can show technical production facts.
         triviaDiv.innerHTML = `
-            <div class="fact-box"><strong>Production Fact:</strong> This film was produced by ${data.production_companies[0]?.name}.</div>
-            <div class="fact-box"><strong>Runtime:</strong> ${data.runtime} minutes of cinematic craft.</div>
-            <div class="fact-box"><strong>Status:</strong> The movie is currently marked as "${data.status}".</div>
-            <p><em>Note: For specific scene-by-scene easter eggs, visit the <a href="https://www.imdb.com/title/${data.imdb_id}/trivia" target="_blank" style="color:#e50914;">IMDb Trivia Page</a> for this movie.</em></p>
+            <div class="fact-box"><strong>Runtime:</strong> This film runs for ${data.runtime} minutes.</div>
+            <div class="fact-box"><strong>Popularity Score:</strong> It has a TMDB popularity rating of ${data.popularity.toFixed(0)}.</div>
+            <div class="fact-box"><strong>Status:</strong> The film is currently listed as "${data.status}".</div>
+            
+            <p style="margin-top:25px;">🔍 <strong>Looking for Specific Easter Eggs?</strong></p>
+            <p>Direct scripts can't display full trivia due to licensing, but I have pulled the secret vault link for this movie:</p>
+            <a href="https://www.imdb.com/title/${data.imdb_id}/trivia" target="_blank" class="imdb-btn">See ${data.title} Easter Eggs on IMDb</a>
         `;
+        
+        // Auto-scroll to content
+        content.scrollIntoView({ behavior: 'smooth' });
     }
 </script>
 
